@@ -6,6 +6,7 @@ import AsciiBlackHole from "@/components/ascii/ascii-black-hole"
 import AsciiPortrait from "@/components/ascii/ascii-portrait"
 import AsciiNumbers from "@/components/ascii/ascii-numbers"
 import AsciiField from "@/components/ascii/ascii-field"
+import FloatingBoxes from "@/components/ui/floating-boxes"
 
 interface AsciiItem {
   id: string
@@ -14,6 +15,8 @@ interface AsciiItem {
   file: string
   description: string
   render: () => React.ReactNode
+  /** compact live preview shown inside the floating box */
+  preview: () => React.ReactNode
 }
 
 const ASCII_COLLECTION: AsciiItem[] = [
@@ -25,6 +28,7 @@ const ASCII_COLLECTION: AsciiItem[] = [
     description:
       "Precomputed 3D Schwarzschild null-geodesic raytracer with relativistic Doppler beaming, Keplerian swirl, mouse 3D tilt, and 2-pass GPU bloom.",
     render: () => <AsciiBlackHole />,
+    preview: () => <AsciiBlackHole className="!min-h-0" />,
   },
   {
     id: "portrait",
@@ -38,6 +42,7 @@ const ASCII_COLLECTION: AsciiItem[] = [
         <AsciiPortrait src="/KB.jpg" className="max-w-md !h-[360px]" />
       </div>
     ),
+    preview: () => <AsciiPortrait src="/KB.jpg" className="!h-full" />,
   },
   {
     id: "numbers",
@@ -47,6 +52,7 @@ const ASCII_COLLECTION: AsciiItem[] = [
     description:
       "Multi-line ASCII numerals with matrix scramble-in decode animation, sweeping golden light wave, and interactive digit selector.",
     render: () => <AsciiNumbers initial="01" />,
+    preview: () => <AsciiNumbers initial="01" compact />,
   },
   {
     id: "field",
@@ -56,6 +62,7 @@ const ASCII_COLLECTION: AsciiItem[] = [
     description:
       "Lightweight 30 FPS canvas particle field rendering drifting and pulsing ASCII characters across dark space.",
     render: () => <AsciiField />,
+    preview: () => <AsciiField className="!min-h-0" />,
   },
 ]
 
@@ -63,7 +70,7 @@ export default function Home() {
   const [selected, setSelected] = useState<AsciiItem | null>(null)
 
   return (
-    <main className="min-h-screen bg-[#030305] text-neutral-100 px-4 py-12 sm:px-8">
+    <main className="min-h-screen overflow-x-hidden bg-[#030305] text-neutral-100 px-4 py-12 sm:px-8">
       <div className="mx-auto max-w-5xl">
         {/* Header */}
         <header className="mb-10 border-b border-white/10 pb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
@@ -82,6 +89,21 @@ export default function Home() {
             {ASCII_COLLECTION.length} COMPONENTS IN REPO
           </span>
         </header>
+
+        {/* Floating boxes hero */}
+        <section className="relative left-1/2 w-screen -translate-x-1/2 mb-10 border-b border-white/10">
+          <FloatingBoxes
+            items={ASCII_COLLECTION.map(({ id, title, tag, preview }) => ({
+              id,
+              title,
+              tag,
+              preview: preview(),
+            }))}
+            onSelect={(id) =>
+              setSelected(ASCII_COLLECTION.find((i) => i.id === id) ?? null)
+            }
+          />
+        </section>
 
         {/* List of ASCII Components */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
