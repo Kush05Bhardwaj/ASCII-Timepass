@@ -22,7 +22,14 @@ function toAsciiRows(num: string): string[] {
   return [0, 1, 2, 3, 4].map((row) => digits.map((d) => d[row]).join("  "))
 }
 
-export default function AsciiNumbers({ initial = "01" }: { initial?: string }) {
+export default function AsciiNumbers({
+  initial = "01",
+  compact = false,
+}: {
+  initial?: string
+  /** small preview mode for cards: no selector buttons, smaller type */
+  compact?: boolean
+}) {
   const [value, setValue] = useState(initial)
   const targetArt = toAsciiRows(value).join("\n")
   const [renderedArt, setRenderedArt] = useState(targetArt)
@@ -54,8 +61,14 @@ export default function AsciiNumbers({ initial = "01" }: { initial?: string }) {
   const rows = renderedArt.split("\n")
 
   return (
-    <div className="flex flex-col items-center justify-center w-full h-full min-h-[380px] gap-8 p-6">
-      <pre className="font-mono text-base sm:text-xl md:text-2xl leading-[1.08] tracking-wider select-none whitespace-pre">
+    <div
+      className={`flex flex-col items-center justify-center w-full h-full gap-8 ${compact ? "p-2" : "min-h-[380px] p-6"
+        }`}
+    >
+      <pre
+        className={`font-mono leading-[1.08] tracking-wider select-none whitespace-pre ${compact ? "text-[13px]" : "text-base sm:text-xl md:text-2xl"
+          }`}
+      >
         {rows.map((row, rIdx) => (
           <span key={rIdx} className="block">
             {row.split("").map((ch, cIdx) =>
@@ -75,21 +88,22 @@ export default function AsciiNumbers({ initial = "01" }: { initial?: string }) {
         ))}
       </pre>
 
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {["01", "02", "03", "04", "05", "42", "99"].map((num) => (
-          <button
-            key={num}
-            onClick={() => setValue(num)}
-            className={`px-3 py-1 rounded-md font-mono text-xs border transition-colors ${
-              value === num
-                ? "border-[#ffd382] bg-[#ffd382]/15 text-[#ffd382]"
-                : "border-white/10 bg-white/5 text-neutral-400 hover:text-white hover:border-white/25"
-            }`}
-          >
-            {num}
-          </button>
-        ))}
-      </div>
+      {!compact && (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {["01", "02", "03", "04", "05", "42", "99"].map((num) => (
+            <button
+              key={num}
+              onClick={() => setValue(num)}
+              className={`px-3 py-1 rounded-md font-mono text-xs border transition-colors ${value === num
+                  ? "border-[#ffd382] bg-[#ffd382]/15 text-[#ffd382]"
+                  : "border-white/10 bg-white/5 text-neutral-400 hover:text-white hover:border-white/25"
+                }`}
+            >
+              {num}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
