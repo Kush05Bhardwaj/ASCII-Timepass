@@ -19,10 +19,14 @@ interface FloatingBoxesProps {
     onSelect?: (id: string) => void
 }
 
+// Base sizes for a ~1100px+ wide stage. On narrower stages everything is scaled by `unit`.
 const BOX_W = 310
 const BOX_H = 410
 const GAP = 285 // distance between box centres — smaller than BOX_W so cards overlap slightly
 const SLOPE = 0.3 // diagonal descent (y per x)
+const MIN_UNIT = 0.58 // smallest scale (phones)
+const UNIT_BREAKPOINT = 1100 // stage width at which cards reach full size
+
 
 // Gradient palette per box (dark theme + gold accent, matches the site)
 const PALETTES = [
@@ -47,6 +51,8 @@ export default function FloatingBoxes({
     // How many boxes are needed so the strip covers the whole stage width.
     // Always a multiple of items.length so every experiment appears equally often.
     const [count, setCount] = useState(items.length)
+    // responsive scale factor: 1 on desktop, down to MIN_UNIT on phones
+    const [unit, setUnit] = useState(1)
     // which boxes are on screen (off-screen ones don't mount their live preview)
     const liveRef = useRef<boolean[]>([])
     const [, forceRender] = useState(0)
@@ -55,7 +61,10 @@ export default function FloatingBoxes({
         const stage = stageRef.current
         if (!stage) return
         const measure = () => {
-            const need = Math.ceil((stage.clientWidth + BOX_W * 2) / GAP)
+            const w = stage.clientWidth
+            const u = Math.max(MIN_UNIT, Math.min(1, w / UNIT_BREAKPOINT))
+            setUnit((c) => (c === u ? c : u))
+            const need = Math.ceil((w + BOX_W * u * 2) / (GAP * u))
             const next = Math.max(
                 items.length,
                 Math.ceil(need / items.length) * items.length
@@ -87,7 +96,11 @@ export default function FloatingBoxes({
             "(prefers-reduced-motion: reduce)"
         ).matches
 
-        const total = boxes.length * GAP
+        const u = unit
+        const bw = BOX_W * u
+        const bh = BOX_H * u
+        const gap = GAP * u
+        const total = boxes.length * gap
         const wrap = (v: number) => ((v % total) + total) % total
 
         let raf = 0
@@ -206,25 +219,25 @@ export default function FloatingBoxes({
                 if (!el) return
 
                 // Position along the strip, wrapped into [-total/2, total/2)
-                let p = (i * GAP + offset) % total
+                let p = (i * gap + offset) % total
                 if (p >= total / 2) p -= total
 
                 // Normalised distance from the centre box (-n … +n)
-                const n = p / GAP
+                const n = p / gap
                 const abs = Math.abs(n)
 
                 // Floating bob — each box has its own phase
                 const bobY = reduceMotion ? 0 : Math.sin(t * 1.1 + i * 1.7) * 14
                 const bobR = reduceMotion ? 0 : Math.sin(t * 0.8 + i * 2.3) * 2.5
 
-                const x = cx + p - BOX_W / 2
-                const y = cy + p * SLOPE - BOX_H / 2 + bobY
+                const x = cx + p - bw / 2
+                const y = cy + p * SLOPE - bh / 2 + bobY * u
 
                 const rotY = -n * 16 // swing as it passes the centre
                 const rotX = 10 + Math.sin(t * 0.7 + i) * 3
                 const rotZ = -9 + bobR
                 const scale = Math.max(0.68, 1.08 - abs * 0.2) // centre card is biggest
-                const z = -abs * 160
+                const z = -abs * 160 * u
 
                 el.style.transform = `translate3d(${x}px, ${y}px, ${z}px) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg) scale(${scale})`
                 // fade only near the wrap point so the strip stays dense
@@ -236,7 +249,7 @@ export default function FloatingBoxes({
                 el.style.setProperty("--glare", String(0.5 + Math.sin(t + i) * 0.5))
 
                 // mount the live ASCII preview only while the box is near the screen
-                const isLive = Math.abs(p) < w / 2 + BOX_W
+                const isLive = Math.abs(p) < w / 2 + bw
                 if (liveRef.current[i] !== isLive) {
                     liveRef.current[i] = isLive
                     liveChanged = true
@@ -258,12 +271,12 @@ export default function FloatingBoxes({
             stage.removeEventListener("pointercancel", onUp)
             stage.removeEventListener("wheel", onWheel)
         }
-    }, [boxes, speed])
+    }, [boxes, speed, unit])
 
     return (
         <div
             ref={stageRef}
-            className={`relative w-full h-[86vh] min-h-[620px] max-h-[860px] overflow-hidden select-none ${className}`}
+            className={`relative w-full h-[72vh] min-h-[480px] sm:h-[86vh] sm:min-h-[620px] max-h-[860px] overflow-hidden select-none ${className}`}
             style={{
                 perspective: "1400px",
                 perspectiveOrigin: "50% 40%",
@@ -297,8 +310,8 @@ export default function FloatingBoxes({
                         }}
                         className="group absolute left-0 top-0 cursor-pointer will-change-transform focus:outline-none"
                         style={{
-                            width: BOX_W,
-                            height: BOX_H,
+                            width: BOX_W * unit,
+                            height: BOX_H * unit,
                             transformStyle: "preserve-3d",
                             backfaceVisibility: "hidden",
                         }}
@@ -344,11 +357,11 @@ export default function FloatingBoxes({
 
                             {/* top meta row */}
                             <div
-                                className="absolute top-3 left-3 right-3 flex items-center justify-between font-mono text-[10px] tracking-[0.18em] uppercase"
-                                style={{ color: accent }}
+                                className="absolute top-3 left-3 right-3 flex items-center justify-between font-mono tracking-[0.18em] uppercase"
+                                style={{ color: accent, fontSize: Math.max(8, 10 * unit) }}
                             >
                                 <span>{String(b.n % items.length + 1).padStart(2, "0")}</span>
-                                <span>{b.tag}</span>
+                                <span className="ml-2 min-w-0 truncate whitespace-nowrap">{b.tag}</span>
                             </div>
 
                             {/* big title */}
@@ -357,7 +370,10 @@ export default function FloatingBoxes({
                                     className="h-px w-10 mb-3"
                                     style={{ background: accent }}
                                 />
-                                <p className="text-2xl font-semibold leading-tight text-white/95">
+                                <p
+                                    className="font-semibold leading-tight text-white/95"
+                                    style={{ fontSize: 24 * unit }}
+                                >
                                     {b.title}
                                 </p>
                             </div>
