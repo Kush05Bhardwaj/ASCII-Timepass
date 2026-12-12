@@ -60,6 +60,8 @@ export interface ChromaItem {
 export interface ChromaGridProps {
     items: ChromaItem[]
     onSelect?: (item: ChromaItem, index: number) => void
+    /** id of the item to mark as selected */
+    activeId?: string
     columns?: number
     minCardWidth?: number
     gap?: number
@@ -104,6 +106,7 @@ const falloffStops = (softness: number, inverse = false) => {
 export const ChromaGrid = ({
     items,
     onSelect,
+    activeId,
     columns = 2,
     minCardWidth = 260,
     gap = 12,
@@ -255,12 +258,13 @@ export const ChromaGrid = ({
                 {items.map((item, index) => (
                     <div
                         key={item.id}
-                        className="chroma-card"
+                        className={`chroma-card${item.id === activeId ? ' is-active' : ''}`}
                         data-chroma-area=""
                         style={{ '--chroma-accent': item.accent ?? '#ffffff' } as CSSProperties}
                         role="button"
                         tabIndex={0}
                         aria-label={`Select ${item.title}`}
+                        aria-pressed={item.id === activeId}
                         onClick={() => onSelect?.(item, index)}
                         onKeyDown={event => onKeyDown(event, item, index)}
                     >

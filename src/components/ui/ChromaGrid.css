@@ -54,6 +54,10 @@
     transition: filter 0.25s ease;
 }
 
+.chroma-card.is-active {
+    box-shadow: var(--chroma-tile-shadow), 0 0 0 2px var(--chroma-accent);
+}
+
 .chroma-card:hover {
     filter: var(--chroma-hover);
 }
