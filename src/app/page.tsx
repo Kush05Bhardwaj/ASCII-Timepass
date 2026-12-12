@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { ArrowUpRight, Code2, Sparkles, X } from "lucide-react"
+import { X } from "lucide-react"
 import AsciiBlackHole from "@/components/ascii/ascii-black-hole"
 import AsciiPortrait from "@/components/ascii/ascii-portrait"
 import AsciiNumbers from "@/components/ascii/ascii-numbers"
@@ -84,82 +84,32 @@ export default function Home() {
   const [selected, setSelected] = useState<AsciiItem | null>(null)
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#030305] text-neutral-100 px-4 py-12 sm:px-8">
-      <div className="mx-auto max-w-5xl">
-        {/* Header */}
-        <header className="mb-10 border-b border-white/10 pb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs tracking-[0.18em] text-[#ffd382] uppercase mb-2 flex items-center gap-2">
-              <Sparkles className="h-3.5 w-3.5" /> ASCII-Timepass
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
-              ASCII Art Collection
-            </h1>
-            <p className="mt-2 text-sm text-neutral-400">
-              Click any experiment below to open its interactive ASCII canvas in a dedicated card.
-            </p>
-          </div>
-          <span className="font-mono text-xs text-neutral-500">
-            {ASCII_COLLECTION.length} COMPONENTS IN REPO
-          </span>
-        </header>
+    <main className="min-h-screen px-4 py-6 sm:px-8 sm:py-10">
+      <h1 className="sr-only">ASCII-Timepass</h1>
 
-        {/* ChromaGrid gallery */}
-        <section className="mb-10">
-          <ChromaGrid
-            items={TILES}
-            onSelect={(item) =>
-              setSelected(ASCII_COLLECTION.find((i) => i.id === item.id) ?? null)
-            }
-            reveal="spotlight"
-            columns={2}
-            minCardWidth={260}
-            gap={12}
-            radius={260}
-            aspectRatio="4 / 3"
-            cardRadius={22}
-            showInfo
-            frame={false}
-            softness={0.6}
-            damping={0.45}
-            fadeOut={0.6}
-            grayscale={1}
-            dim={0.12}
-            glow={0.5}
-            borderGlow={1}
-          />
-        </section>
-
-        {/* List of ASCII Components */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {ASCII_COLLECTION.map((item, idx) => (
-            <button
-              key={item.id}
-              onClick={() => setSelected(item)}
-              className="group text-left rounded-xl border border-white/10 bg-[#08090d] p-5 transition-all duration-200 hover:border-[#ffd382]/50 hover:bg-[#0c0d14] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd382]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] tracking-[0.14em] text-[#ffd382]">
-                  {String(idx + 1).padStart(2, "0")} · {item.tag}
-                </span>
-                <ArrowUpRight className="h-4 w-4 text-neutral-500 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#ffd382]" />
-              </div>
-
-              <h2 className="mt-2.5 text-lg font-semibold text-white group-hover:text-[#ffd382] transition-colors">
-                {item.title}
-              </h2>
-
-              <p className="mt-2 text-xs sm:text-sm leading-relaxed text-neutral-400">
-                {item.description}
-              </p>
-
-              <div className="mt-4 pt-3 border-t border-white/5 flex items-center gap-1.5 font-mono text-[11px] text-neutral-500">
-                <Code2 className="h-3.5 w-3.5 text-[#ffd382]/70" />
-                <span className="truncate">{item.file}</span>
-              </div>
-            </button>
-          ))}
-        </div>
+      <div className="mx-auto max-w-[1400px]">
+        <ChromaGrid
+          items={TILES}
+          onSelect={(item) =>
+            setSelected(ASCII_COLLECTION.find((i) => i.id === item.id) ?? null)
+          }
+          reveal="spotlight"
+          columns={2}
+          minCardWidth={260}
+          gap={12}
+          radius={260}
+          aspectRatio="4 / 3"
+          cardRadius={22}
+          showInfo
+          frame={false}
+          softness={0.6}
+          damping={0.45}
+          fadeOut={0.6}
+          grayscale={1}
+          dim={0.12}
+          glow={0.5}
+          borderGlow={1}
+        />
       </div>
 
       {/* Separate Showcase Card Modal */}
