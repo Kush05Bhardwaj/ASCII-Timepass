@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { X } from "lucide-react"
 import AsciiBlackHole from "@/components/ascii/ascii-black-hole"
 import AsciiPortrait from "@/components/ascii/ascii-portrait"
@@ -15,8 +15,9 @@ interface AsciiItem {
   file: string
   description: string
   accent: string
+  /** full-size version, shown in the full-size view */
   render: () => React.ReactNode
-  /** compact live preview shown inside the tile */
+  /** compact live version, shown inside the tile */
   preview: () => React.ReactNode
 }
 
@@ -81,15 +82,37 @@ const TILES = ASCII_COLLECTION.map(({ id, title, tag, accent, preview }) => ({
 }))
 
 export default function Home() {
-  const [selected, setSelected] = useState<AsciiItem | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
+
+  const selected = ASCII_COLLECTION.find((i) => i.id === activeId) ?? null
+
+  // Full-size view: Esc closes, the page behind stops scrolling, focus returns after.
+  useEffect(() => {
+    if (!open || !selected) return
+    returnFocusRef.current = document.activeElement as HTMLElement | null
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    closeRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      document.body.style.overflow = prevOverflow
+      returnFocusRef.current?.focus?.()
+    }
+  }, [open, selected])
 
   return (
     <main className="min-h-screen px-4 py-6 sm:px-8 sm:py-10">
       <h1 className="sr-only">ASCII-Timepass</h1>
 
       <div className="mx-auto flex max-w-[1400px] flex-col gap-6 lg:flex-row lg:items-start">
-        {/* Sidebar: numbered list of works */}
+        {/* Sidebar: names + details of the selected work */}
         <aside className="w-full shrink-0 rounded-3xl bg-[#1d1b24] p-5 text-zinc-100 lg:sticky lg:top-8 lg:w-80">
           <nav aria-label="Works">
             <ul className="flex flex-col gap-1">
@@ -116,16 +139,34 @@ export default function Home() {
               })}
             </ul>
           </nav>
+
+          {selected && (
+            <>
+              <div className="my-5 h-px bg-white/10" />
+
+              <section aria-live="polite">
+                <p className="text-[11px] font-medium uppercase tracking-[0.2em]" style={{ color: selected.accent }}>
+                  {selected.tag}
+                </p>
+                <h2 className="mt-2 text-2xl font-light leading-tight tracking-tight">{selected.title}</h2>
+                <p className="mt-3 text-sm leading-relaxed text-zinc-400">{selected.description}</p>
+                <p className="mt-4 break-all font-mono text-[12px] text-zinc-500">{selected.file}</p>
+                <button
+                  onClick={() => setOpen(true)}
+                  className="mt-5 w-full rounded-xl border border-white/15 px-4 py-2.5 text-sm text-zinc-200 transition-colors hover:border-white/40 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                >
+                  Open full size
+                </button>
+              </section>
+            </>
+          )}
         </aside>
 
         <div className="min-w-0 flex-1">
           <ChromaGrid
             items={TILES}
             activeId={activeId ?? undefined}
-            onSelect={(item) => {
-              setActiveId(item.id)
-              setSelected(ASCII_COLLECTION.find((i) => i.id === item.id) ?? null)
-            }}
+            onSelect={(item) => setActiveId((cur) => (cur === item.id ? null : item.id))}
             reveal="spotlight"
             columns={2}
             minCardWidth={260}
@@ -146,44 +187,33 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Separate Showcase Card Modal */}
-      {selected && (
+      {/* Full-size view */}
+      {open && selected && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
-          onClick={() => setSelected(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setOpen(false)}
         >
           <div
-            className="relative w-full max-w-4xl rounded-2xl border border-[#ffd382]/30 bg-[#050609] shadow-2xl overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label={selected.title}
+            className="relative w-full max-w-4xl overflow-hidden rounded-3xl bg-[#1d1b24] text-zinc-100"
+            style={{ boxShadow: `0 0 0 1px ${selected.accent}55, 0 30px 80px -20px rgba(0,0,0,0.8)` }}
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Card Header */}
-            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-              <div>
-                <p className="font-mono text-[11px] tracking-[0.14em] text-[#ffd382]">
-                  {selected.tag}
-                </p>
-                <h2 className="text-lg sm:text-xl font-semibold text-white mt-0.5">
-                  {selected.title}
-                </h2>
-              </div>
+            <div className="flex items-center justify-between gap-4 px-6 py-4 sm:px-7">
+              <h2 className="text-xl font-light tracking-tight sm:text-2xl">{selected.title}</h2>
               <button
-                onClick={() => setSelected(null)}
-                aria-label="Close card"
-                className="rounded-lg border border-white/10 bg-white/5 p-2 text-neutral-400 transition-colors hover:border-[#ffd382]/40 hover:text-white"
+                ref={closeRef}
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="rounded-full border border-white/15 p-2.5 text-zinc-300 transition-colors hover:border-white/40 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            {/* Interactive ASCII Stage */}
-            <div className="relative w-full h-[420px] sm:h-[500px] bg-[#020204]">
+            <div className="relative mx-3 mb-3 h-[420px] overflow-hidden rounded-2xl bg-[#0a0806] sm:mx-4 sm:mb-4 sm:h-[500px]">
               {selected.render()}
-            </div>
-
-            {/* Card Footer */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-white/10 px-5 py-3 text-xs text-neutral-400">
-              <span className="font-mono text-[11px] text-neutral-500">{selected.file}</span>
-              <span>{selected.description}</span>
             </div>
           </div>
         </div>
