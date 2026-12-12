@@ -6,7 +6,7 @@ import AsciiBlackHole from "@/components/ascii/ascii-black-hole"
 import AsciiPortrait from "@/components/ascii/ascii-portrait"
 import AsciiNumbers from "@/components/ascii/ascii-numbers"
 import AsciiField from "@/components/ascii/ascii-field"
-import FloatingBoxes from "@/components/ui/floating-boxes"
+import ChromaGrid from "@/components/ui/ChromaGrid"
 
 interface AsciiItem {
   id: string
@@ -14,8 +14,9 @@ interface AsciiItem {
   tag: string
   file: string
   description: string
+  accent: string
   render: () => React.ReactNode
-  /** compact live preview shown inside the floating box */
+  /** compact live preview shown inside the tile */
   preview: () => React.ReactNode
 }
 
@@ -23,22 +24,24 @@ const ASCII_COLLECTION: AsciiItem[] = [
   {
     id: "black-hole",
     title: "3D Schwarzschild Black Hole",
-    tag: "RAYTRACED · 60 FPS",
+    tag: "Raytraced at 60 fps",
     file: "src/components/ascii/ascii-black-hole.tsx",
     description:
       "Precomputed 3D Schwarzschild null-geodesic raytracer with relativistic Doppler beaming, Keplerian swirl, mouse 3D tilt, and 2-pass GPU bloom.",
+    accent: "#ffb066",
     render: () => <AsciiBlackHole />,
     preview: () => <AsciiBlackHole className="!min-h-0" />,
   },
   {
     id: "portrait",
     title: "ASCII Portrait (KB.jpg)",
-    tag: "LUMINANCE · INTERACTIVE",
+    tag: "Luminance portrait, follows your cursor",
     file: "src/components/ascii/ascii-portrait.tsx",
     description:
       "Pure-luminance ASCII portrait with studio background knockout, gamma shading, cursor hover highlight, and drifting ambient glyphs.",
+    accent: "#7fe0b8",
     render: () => (
-      <div className="flex items-center justify-center w-full h-full min-h-[380px] p-4">
+      <div className="flex h-full min-h-[380px] w-full items-center justify-center p-4">
         <AsciiPortrait src="/KB.jpg" className="max-w-md !h-[360px]" />
       </div>
     ),
@@ -47,24 +50,35 @@ const ASCII_COLLECTION: AsciiItem[] = [
   {
     id: "numbers",
     title: "Animated ASCII Numerals",
-    tag: "DECODE · LIGHT WAVE",
+    tag: "Decode effect with a light wave",
     file: "src/components/ascii/ascii-numbers.tsx",
     description:
       "Multi-line ASCII numerals with matrix scramble-in decode animation, sweeping golden light wave, and interactive digit selector.",
+    accent: "#ffd382",
     render: () => <AsciiNumbers initial="01" />,
     preview: () => <AsciiNumbers initial="01" compact />,
   },
   {
     id: "field",
     title: "Floating ASCII Field",
-    tag: "PARTICLES · CANVAS",
+    tag: "Drifting particles on canvas",
     file: "src/components/ascii/ascii-field.tsx",
     description:
       "Lightweight 30 FPS canvas particle field rendering drifting and pulsing ASCII characters across dark space.",
+    accent: "#7cc4ff",
     render: () => <AsciiField />,
     preview: () => <AsciiField className="!min-h-0" />,
   },
 ]
+
+// Built once so the live previews are never remounted by re-renders.
+const TILES = ASCII_COLLECTION.map(({ id, title, tag, accent, preview }) => ({
+  id,
+  title,
+  subtitle: tag,
+  accent,
+  content: preview(),
+}))
 
 export default function Home() {
   const [selected, setSelected] = useState<AsciiItem | null>(null)
@@ -90,18 +104,29 @@ export default function Home() {
           </span>
         </header>
 
-        {/* Floating boxes hero */}
-        <section className="relative left-1/2 w-screen -translate-x-1/2 mb-10 border-b border-white/10">
-          <FloatingBoxes
-            items={ASCII_COLLECTION.map(({ id, title, tag, preview }) => ({
-              id,
-              title,
-              tag,
-              preview: preview(),
-            }))}
-            onSelect={(id) =>
-              setSelected(ASCII_COLLECTION.find((i) => i.id === id) ?? null)
+        {/* ChromaGrid gallery */}
+        <section className="mb-10">
+          <ChromaGrid
+            items={TILES}
+            onSelect={(item) =>
+              setSelected(ASCII_COLLECTION.find((i) => i.id === item.id) ?? null)
             }
+            reveal="spotlight"
+            columns={2}
+            minCardWidth={260}
+            gap={12}
+            radius={260}
+            aspectRatio="4 / 3"
+            cardRadius={22}
+            showInfo
+            frame={false}
+            softness={0.6}
+            damping={0.45}
+            fadeOut={0.6}
+            grayscale={1}
+            dim={0.12}
+            glow={0.5}
+            borderGlow={1}
           />
         </section>
 
