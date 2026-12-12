@@ -82,34 +82,68 @@ const TILES = ASCII_COLLECTION.map(({ id, title, tag, accent, preview }) => ({
 
 export default function Home() {
   const [selected, setSelected] = useState<AsciiItem | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
 
   return (
     <main className="min-h-screen px-4 py-6 sm:px-8 sm:py-10">
       <h1 className="sr-only">ASCII-Timepass</h1>
 
-      <div className="mx-auto max-w-[1400px]">
-        <ChromaGrid
-          items={TILES}
-          onSelect={(item) =>
-            setSelected(ASCII_COLLECTION.find((i) => i.id === item.id) ?? null)
-          }
-          reveal="spotlight"
-          columns={2}
-          minCardWidth={260}
-          gap={12}
-          radius={260}
-          aspectRatio="4 / 3"
-          cardRadius={22}
-          showInfo
-          frame={false}
-          softness={0.6}
-          damping={0.45}
-          fadeOut={0.6}
-          grayscale={1}
-          dim={0.12}
-          glow={0.5}
-          borderGlow={1}
-        />
+      <div className="mx-auto flex max-w-[1400px] flex-col gap-6 lg:flex-row lg:items-start">
+        {/* Sidebar: numbered list of works */}
+        <aside className="w-full shrink-0 rounded-3xl bg-[#1d1b24] p-5 text-zinc-100 lg:sticky lg:top-8 lg:w-80">
+          <nav aria-label="Works">
+            <ul className="flex flex-col gap-1">
+              {ASCII_COLLECTION.map((item, i) => {
+                const active = item.id === activeId
+                return (
+                  <li key={item.id}>
+                    <button
+                      onClick={() => setActiveId(item.id)}
+                      aria-current={active ? "true" : undefined}
+                      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${active ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
+                        }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ background: item.accent, opacity: active ? 1 : 0.45 }}
+                      />
+                      <span className="font-mono text-[11px] text-zinc-500">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+        </aside>
+
+        <div className="min-w-0 flex-1">
+          <ChromaGrid
+            items={TILES}
+            activeId={activeId ?? undefined}
+            onSelect={(item) => {
+              setActiveId(item.id)
+              setSelected(ASCII_COLLECTION.find((i) => i.id === item.id) ?? null)
+            }}
+            reveal="spotlight"
+            columns={2}
+            minCardWidth={260}
+            gap={12}
+            radius={260}
+            aspectRatio="4 / 3"
+            cardRadius={22}
+            showInfo
+            frame={false}
+            softness={0.6}
+            damping={0.45}
+            fadeOut={0.6}
+            grayscale={1}
+            dim={0.12}
+            glow={0.5}
+            borderGlow={1}
+          />
+        </div>
       </div>
 
       {/* Separate Showcase Card Modal */}
