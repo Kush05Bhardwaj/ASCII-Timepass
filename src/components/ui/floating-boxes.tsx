@@ -283,7 +283,7 @@ export default function FloatingBoxes({
                 touchAction: "pan-y", // vertical page scroll still works on touch
                 cursor: "grab",
             }}
-            role="list"
+            role="group"
             aria-label="ASCII experiments"
         >
             {boxes.map((b, i) => {
@@ -296,7 +296,7 @@ export default function FloatingBoxes({
                         }}
                         role="button"
                         tabIndex={0}
-                        aria-label={`Open ${b.title}`}
+                        aria-label={`Open ${b.title}, item ${(b.n % items.length) + 1} of ${items.length}`}
                         data-box-id={b.id}
                         onClick={() => {
                             if (didDragRef.current) return
@@ -306,6 +306,11 @@ export default function FloatingBoxes({
                             if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault()
                                 onSelectRef.current?.(b.id)
+                            } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                                e.preventDefault()
+                                const step = e.key === "ArrowRight" ? 1 : -1
+                                const nextIdx = (i + step + boxes.length) % boxes.length
+                                boxRefs.current[nextIdx]?.focus()
                             }
                         }}
                         className="group absolute left-0 top-0 cursor-pointer will-change-transform focus:outline-none"
