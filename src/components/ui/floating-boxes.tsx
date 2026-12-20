@@ -213,7 +213,9 @@ export default function FloatingBoxes({
             const cx = w / 2
             const cy = h / 2
 
-            let liveChanged = false
+            // Track only the closest-to-centre visible box per item id so duplicate
+            // copies on wide screens never mount multiple heavy WebGL/canvas previews.
+            const bestById = new Map<string, { idx: number; dist: number }>()
             boxes.forEach((b, i) => {
                 const el = boxRefs.current[i]
                 if (!el) return
@@ -248,8 +250,18 @@ export default function FloatingBoxes({
                 el.style.zIndex = String(100 - Math.round(abs * 10))
                 el.style.setProperty("--glare", String(0.5 + Math.sin(t + i) * 0.5))
 
-                // mount the live ASCII preview only while the box is near the screen
-                const isLive = Math.abs(p) < w / 2 + bw
+                const dist = Math.abs(p)
+                if (dist < w / 2 + bw) {
+                    const prev = bestById.get(b.id)
+                    if (!prev || dist < prev.dist) {
+                        bestById.set(b.id, { idx: i, dist })
+                    }
+                }
+            })
+
+            let liveChanged = false
+            boxes.forEach((b, i) => {
+                const isLive = bestById.get(b.id)?.idx === i
                 if (liveRef.current[i] !== isLive) {
                     liveRef.current[i] = isLive
                     liveChanged = true
