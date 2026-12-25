@@ -5,12 +5,23 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 const useIsomorphicLayoutEffect =
     typeof window !== "undefined" ? useLayoutEffect : useEffect
 
+export interface FloatingBoxMeta {
+    label: string
+    value: string
+}
+
 export interface FloatingBoxItem {
     id: string
     title: string
     tag: string
     /** live preview rendered inside the box (the actual ASCII component) */
     preview?: React.ReactNode
+    /** optional A24-style metadata rows (e.g. technique, fps, file) */
+    meta?: FloatingBoxMeta[]
+    /** optional editorial quote shown in the detail panel */
+    quote?: string
+    /** optional rating / edition label shown in the detail panel */
+    rating?: string
 }
 
 interface FloatingBoxesProps {
@@ -20,6 +31,10 @@ interface FloatingBoxesProps {
     className?: string
     /** called with the item id when a box is clicked / activated with the keyboard */
     onSelect?: (id: string) => void
+    /** surface theme: dark (default) or light grainy paper variant */
+    variant?: "dark" | "light"
+    /** show an A24-style detail panel tied to the centred card */
+    showDetailPanel?: boolean
 }
 
 // Base sizes for a ~1100px+ wide stage. On narrower stages everything is scaled by `unit`.
@@ -44,6 +59,8 @@ export default function FloatingBoxes({
     speed = 38,
     className = "",
     onSelect,
+    variant = "dark",
+    showDetailPanel = false,
 }: FloatingBoxesProps) {
     const onSelectRef = useRef(onSelect)
     onSelectRef.current = onSelect
@@ -57,6 +74,8 @@ export default function FloatingBoxes({
     // responsive scale factor: 1 on desktop, down to MIN_UNIT on phones
     const [unit, setUnit] = useState(1)
     const [ready, setReady] = useState(false)
+    const [centeredId, setCenteredId] = useState<string>(items[0]?.id ?? "")
+    const centeredIdRef = useRef<string>(items[0]?.id ?? "")
     // which boxes are on screen (off-screen ones don't mount their live preview)
     const liveRef = useRef<boolean[]>([])
     const [, forceRender] = useState(0)
@@ -221,6 +240,8 @@ export default function FloatingBoxes({
             // Track only the closest-to-centre visible box per item id so duplicate
             // copies on wide screens never mount multiple heavy WebGL/canvas previews.
             const bestById = new Map<string, { idx: number; dist: number }>()
+            let closestId = centeredIdRef.current
+            let closestDist = Infinity
             boxes.forEach((b, i) => {
                 const el = boxRefs.current[i]
                 if (!el) return
@@ -256,6 +277,10 @@ export default function FloatingBoxes({
                 el.style.setProperty("--glare", String(0.5 + Math.sin(t + i) * 0.5))
 
                 const dist = Math.abs(p)
+                if (dist < closestDist) {
+                    closestDist = dist
+                    closestId = b.id
+                }
                 if (dist < w / 2 + bw) {
                     const prev = bestById.get(b.id)
                     if (!prev || dist < prev.dist) {
@@ -272,6 +297,10 @@ export default function FloatingBoxes({
                     liveChanged = true
                 }
             })
+            if (closestId && closestId !== centeredIdRef.current) {
+                centeredIdRef.current = closestId
+                setCenteredId(closestId)
+            }
             if (liveChanged) forceRender((v) => v + 1)
 
             raf = requestAnimationFrame(frame)
@@ -290,119 +319,191 @@ export default function FloatingBoxes({
         }
     }, [boxes, speed, unit])
 
+    const isLight = variant === "light"
+    const centeredItem = items.find((it) => it.id === centeredId) ?? items[0]
+
     return (
-        <div
-            ref={stageRef}
-            className={`relative w-full h-[72vh] min-h-[480px] sm:h-[86vh] sm:min-h-[620px] max-h-[860px] overflow-hidden select-none transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"} ${className}`}
-            style={{
-                perspective: "1400px",
-                perspectiveOrigin: "50% 40%",
-                touchAction: "pan-y", // vertical page scroll still works on touch
-                cursor: "grab",
-            }}
-            role="group"
-            aria-label="ASCII experiments"
-        >
-            {boxes.map((b, i) => {
-                const [c1, c2, accent] = PALETTES[i % PALETTES.length]
-                return (
-                    <div
-                        key={b.key}
-                        ref={(el) => {
-                            boxRefs.current[i] = el
-                        }}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`Open ${b.title}, item ${(b.n % items.length) + 1} of ${items.length}`}
-                        data-box-id={b.id}
-                        onClick={() => {
-                            if (didDragRef.current) return
-                            onSelectRef.current?.(b.id)
-                        }}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault()
-                                onSelectRef.current?.(b.id)
-                            } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-                                e.preventDefault()
-                                const step = e.key === "ArrowRight" ? 1 : -1
-                                const nextIdx = (i + step + boxes.length) % boxes.length
-                                boxRefs.current[nextIdx]?.focus()
-                            }
-                        }}
-                        className="group absolute left-0 top-0 cursor-pointer will-change-transform focus:outline-none"
-                        style={{
-                            width: BOX_W * unit,
-                            height: BOX_H * unit,
-                            transformStyle: "preserve-3d",
-                            backfaceVisibility: "hidden",
-                        }}
-                    >
+        <div className={`relative w-full ${isLight ? "bg-[#f4f1ea] text-neutral-900" : ""}`}>
+            {isLight && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-[0.06]"
+                    style={{
+                        backgroundImage:
+                            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+                    }}
+                />
+            )}
+            <div
+                ref={stageRef}
+                className={`relative w-full h-[72vh] min-h-[480px] sm:h-[86vh] sm:min-h-[620px] max-h-[860px] overflow-hidden select-none transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"} ${className}`}
+                style={{
+                    perspective: "1400px",
+                    perspectiveOrigin: "50% 40%",
+                    touchAction: "pan-y", // vertical page scroll still works on touch
+                    cursor: "grab",
+                }}
+                role="group"
+                aria-label="ASCII experiments"
+            >
+                {boxes.map((b, i) => {
+                    const [c1, c2, accent] = PALETTES[i % PALETTES.length]
+                    return (
                         <div
-                            className="relative h-full w-full rounded-md overflow-hidden border"
+                            key={b.key}
+                            ref={(el) => {
+                                boxRefs.current[i] = el
+                            }}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Open ${b.title}, item ${(b.n % items.length) + 1} of ${items.length}`}
+                            data-box-id={b.id}
+                            onClick={() => {
+                                if (didDragRef.current) return
+                                onSelectRef.current?.(b.id)
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault()
+                                    onSelectRef.current?.(b.id)
+                                } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                                    e.preventDefault()
+                                    const step = e.key === "ArrowRight" ? 1 : -1
+                                    const nextIdx = (i + step + boxes.length) % boxes.length
+                                    boxRefs.current[nextIdx]?.focus()
+                                }
+                            }}
+                            className="group absolute left-0 top-0 cursor-pointer will-change-transform focus:outline-none"
                             style={{
-                                borderColor: `${accent}55`,
-                                background: `linear-gradient(155deg, ${c2} 0%, ${c1} 70%)`,
-                                boxShadow: `0 30px 60px -20px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.04) inset`,
+                                width: BOX_W * unit,
+                                height: BOX_H * unit,
+                                transformStyle: "preserve-3d",
+                                backfaceVisibility: "hidden",
                             }}
                         >
-                            {/* live ASCII preview (non-interactive so the card stays clickable) */}
-                            {b.preview && liveRef.current[i] !== false && (
-                                <div className="pointer-events-none absolute inset-0">
-                                    {b.preview}
-                                </div>
-                            )}
-
-                            {/* readability gradient behind the title */}
                             <div
-                                className="pointer-events-none absolute inset-x-0 bottom-0 h-28"
+                                className="relative h-full w-full rounded-md overflow-hidden border"
                                 style={{
-                                    background: "linear-gradient(to top, rgba(3,3,5,0.92), transparent)",
+                                    borderColor: `${accent}55`,
+                                    background: `linear-gradient(155deg, ${c2} 0%, ${c1} 70%)`,
+                                    boxShadow: isLight
+                                        ? `0 24px 48px -18px rgba(20,18,14,0.38), 0 0 0 1px rgba(255,255,255,0.08) inset`
+                                        : `0 30px 60px -20px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.04) inset`,
                                 }}
-                            />
-
-                            {/* hover ring */}
-                            <div
-                                className="pointer-events-none absolute inset-0 rounded-md opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
-                                style={{ boxShadow: `inset 0 0 0 1.5px ${accent}` }}
-                            />
-
-                            {/* moving glare */}
-                            <div
-                                className="pointer-events-none absolute inset-0"
-                                style={{
-                                    background:
-                                        "linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.16) 48%, transparent 66%)",
-                                    opacity: "var(--glare, 0.5)",
-                                }}
-                            />
-
-                            {/* top meta row */}
-                            <div
-                                className="absolute top-3 left-3 right-3 flex items-center justify-between font-mono tracking-[0.18em] uppercase"
-                                style={{ color: accent, fontSize: Math.max(8, 10 * unit) }}
                             >
-                                <span>{String(b.n % items.length + 1).padStart(2, "0")}</span>
-                                <span className="ml-2 min-w-0 truncate whitespace-nowrap">{b.tag}</span>
-                            </div>
+                                {/* live ASCII preview (non-interactive so the card stays clickable) */}
+                                {b.preview && liveRef.current[i] !== false && (
+                                    <div className="pointer-events-none absolute inset-0">
+                                        {b.preview}
+                                    </div>
+                                )}
 
-                            {/* big title */}
-                            <div className="absolute bottom-4 left-4 right-4">
+                                {/* readability gradient behind the title */}
                                 <div
-                                    className="h-px w-10 mb-3"
-                                    style={{ background: accent }}
+                                    className="pointer-events-none absolute inset-x-0 bottom-0 h-28"
+                                    style={{
+                                        background: "linear-gradient(to top, rgba(3,3,5,0.92), transparent)",
+                                    }}
                                 />
-                                <p
-                                    className="font-semibold leading-tight text-white/95"
-                                    style={{ fontSize: 24 * unit }}
+
+                                {/* hover ring */}
+                                <div
+                                    className="pointer-events-none absolute inset-0 rounded-md opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+                                    style={{ boxShadow: `inset 0 0 0 1.5px ${accent}` }}
+                                />
+
+                                {/* moving glare */}
+                                <div
+                                    className="pointer-events-none absolute inset-0"
+                                    style={{
+                                        background:
+                                            "linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.16) 48%, transparent 66%)",
+                                        opacity: "var(--glare, 0.5)",
+                                    }}
+                                />
+
+                                {/* top meta row */}
+                                <div
+                                    className="absolute top-3 left-3 right-3 flex items-center justify-between font-mono tracking-[0.18em] uppercase"
+                                    style={{ color: accent, fontSize: Math.max(8, 10 * unit) }}
                                 >
-                                    {b.title}
-                                </p>
+                                    <span>{String(b.n % items.length + 1).padStart(2, "0")}</span>
+                                    <span className="ml-2 min-w-0 truncate whitespace-nowrap">{b.tag}</span>
+                                </div>
+
+                                {/* big title */}
+                                <div className="absolute bottom-4 left-4 right-4">
+                                    <div
+                                        className="h-px w-10 mb-3"
+                                        style={{ background: accent }}
+                                    />
+                                    <p
+                                        className="font-semibold leading-tight text-white/95"
+                                        style={{ fontSize: 24 * unit }}
+                                    >
+                                        {b.title}
+                                    </p>
+                                </div>
                             </div>
                         </div>
+                    )
+                })}
+            </div>
+
+            {showDetailPanel && centeredItem && (
+                <aside
+                    aria-live="polite"
+                    className={`relative mx-auto max-w-5xl border-t px-6 py-6 sm:px-8 ${isLight ? "border-neutral-900/15 text-neutral-900" : "border-white/10 text-neutral-100"}`}
+                >
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start">
+                        <div className="md:col-span-5">
+                            <p className={`font-mono text-[11px] uppercase tracking-[0.2em] ${isLight ? "text-neutral-500" : "text-neutral-400"}`}>
+                                {centeredItem.tag}
+                            </p>
+                            <h3 className="mt-1.5 text-2xl font-semibold tracking-tight">
+                                {centeredItem.title}
+                            </h3>
+                            {centeredItem.rating && (
+                                <p className={`mt-2 inline-block rounded border px-2 py-0.5 font-mono text-[11px] uppercase tracking-widest ${isLight ? "border-neutral-900/20 text-neutral-700" : "border-white/15 text-neutral-300"}`}>
+                                    {centeredItem.rating}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="md:col-span-4">
+                            {centeredItem.meta && centeredItem.meta.length > 0 && (
+                                <dl className={`divide-y text-xs ${isLight ? "divide-neutral-900/10" : "divide-white/10"}`}>
+                                    {centeredItem.meta.map((row) => (
+                                        <div key={row.label} className="flex justify-between gap-4 py-1.5">
+                                            <dt className={`font-mono uppercase tracking-wider ${isLight ? "text-neutral-500" : "text-neutral-400"}`}>
+                                                {row.label}
+                                            </dt>
+                                            <dd className="font-mono text-right">{row.value}</dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            )}
+                        </div>
+
+                        <div className="md:col-span-3 flex flex-col justify-between gap-3">
+                            {centeredItem.quote && (
+                                <blockquote className={`text-sm italic leading-relaxed ${isLight ? "text-neutral-700" : "text-neutral-300"}`}>
+                                    &ldquo;{centeredItem.quote}&rdquo;
+                                </blockquote>
+                            )}
+                            {onSelect && (
+                                <button
+                                    type="button"
+                                    onClick={() => onSelectRef.current?.(centeredItem.id)}
+                                    className={`self-start rounded border px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors ${isLight ? "border-neutral-900/25 hover:bg-neutral-900 hover:text-white" : "border-white/20 hover:bg-white hover:text-black"}`}
+                                >
+                                    Inspect work
+                                </button>
+                            )}
+                        </div>
                     </div>
-                )
-            })}
+                </aside>
+            )}
         </div>
     )
 }
