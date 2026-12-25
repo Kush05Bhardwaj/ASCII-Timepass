@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useRef, useState } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { X } from "lucide-react"
 import AsciiBlackHole from "@/components/ascii/ascii-black-hole"
 import AsciiPortrait from "@/components/ascii/ascii-portrait"
@@ -87,7 +87,17 @@ export default function Home() {
   const closeRef = useRef<HTMLButtonElement>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
 
-  const selected = ASCII_COLLECTION.find((i) => i.id === activeId) ?? null
+  const selected = useMemo(
+    () => ASCII_COLLECTION.find((i) => i.id === activeId) ?? null,
+    [activeId]
+  )
+
+  const handleSelect = useCallback(
+    (item: { id: string }) => setActiveId((cur) => (cur === item.id ? null : item.id)),
+    []
+  )
+  const handleOpen = useCallback(() => setOpen(true), [])
+  const handleClose = useCallback(() => setOpen(false), [])
 
   // Full-size view: Esc closes, the page behind stops scrolling, focus returns after.
   useEffect(() => {
@@ -152,7 +162,7 @@ export default function Home() {
                 <p className="mt-3 text-sm leading-relaxed text-zinc-400">{selected.description}</p>
                 <p className="mt-4 break-all font-mono text-[12px] text-zinc-500">{selected.file}</p>
                 <button
-                  onClick={() => setOpen(true)}
+                  onClick={handleOpen}
                   className="mt-5 w-full rounded-xl border border-white/15 px-4 py-2.5 text-sm text-zinc-200 transition-colors hover:border-white/40 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                 >
                   Open full size
@@ -166,7 +176,7 @@ export default function Home() {
           <ChromaGrid
             items={TILES}
             activeId={activeId ?? undefined}
-            onSelect={(item) => setActiveId((cur) => (cur === item.id ? null : item.id))}
+            onSelect={handleSelect}
             reveal="spotlight"
             columns={2}
             minCardWidth={260}
@@ -191,7 +201,7 @@ export default function Home() {
       {open && selected && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setOpen(false)}
+          onClick={handleClose}
         >
           <div
             role="dialog"
@@ -205,7 +215,7 @@ export default function Home() {
               <h2 className="text-xl font-light tracking-tight sm:text-2xl">{selected.title}</h2>
               <button
                 ref={closeRef}
-                onClick={() => setOpen(false)}
+                onClick={handleClose}
                 aria-label="Close"
                 className="rounded-full border border-white/15 p-2.5 text-zinc-300 transition-colors hover:border-white/40 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
