@@ -1,6 +1,9 @@
 "use client"
 
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+
+const useIsomorphicLayoutEffect =
+    typeof window !== "undefined" ? useLayoutEffect : useEffect
 
 export interface FloatingBoxItem {
     id: string
@@ -53,11 +56,12 @@ export default function FloatingBoxes({
     const [count, setCount] = useState(items.length)
     // responsive scale factor: 1 on desktop, down to MIN_UNIT on phones
     const [unit, setUnit] = useState(1)
+    const [ready, setReady] = useState(false)
     // which boxes are on screen (off-screen ones don't mount their live preview)
     const liveRef = useRef<boolean[]>([])
     const [, forceRender] = useState(0)
 
-    useEffect(() => {
+    useIsomorphicLayoutEffect(() => {
         const stage = stageRef.current
         if (!stage) return
         const measure = () => {
@@ -72,6 +76,7 @@ export default function FloatingBoxes({
             setCount((c) => (c === next ? c : next))
         }
         measure()
+        setReady(true)
         const ro = new ResizeObserver(measure)
         ro.observe(stage)
         return () => ro.disconnect()
@@ -213,7 +218,9 @@ export default function FloatingBoxes({
             const cx = w / 2
             const cy = h / 2
 
-            let liveChanged = false
+            // Track only the closest-to-centre visible box per item id so duplicate
+            // copies on wide screens never mount multiple heavy WebGL/canvas previews.
+            const bestById = new Map<string, { idx: number; dist: number }>()
             boxes.forEach((b, i) => {
                 const el = boxRefs.current[i]
                 if (!el) return
@@ -248,8 +255,18 @@ export default function FloatingBoxes({
                 el.style.zIndex = String(100 - Math.round(abs * 10))
                 el.style.setProperty("--glare", String(0.5 + Math.sin(t + i) * 0.5))
 
-                // mount the live ASCII preview only while the box is near the screen
-                const isLive = Math.abs(p) < w / 2 + bw
+                const dist = Math.abs(p)
+                if (dist < w / 2 + bw) {
+                    const prev = bestById.get(b.id)
+                    if (!prev || dist < prev.dist) {
+                        bestById.set(b.id, { idx: i, dist })
+                    }
+                }
+            })
+
+            let liveChanged = false
+            boxes.forEach((b, i) => {
+                const isLive = bestById.get(b.id)?.idx === i
                 if (liveRef.current[i] !== isLive) {
                     liveRef.current[i] = isLive
                     liveChanged = true
@@ -276,7 +293,7 @@ export default function FloatingBoxes({
     return (
         <div
             ref={stageRef}
-            className={`relative w-full h-[72vh] min-h-[480px] sm:h-[86vh] sm:min-h-[620px] max-h-[860px] overflow-hidden select-none ${className}`}
+            className={`relative w-full h-[72vh] min-h-[480px] sm:h-[86vh] sm:min-h-[620px] max-h-[860px] overflow-hidden select-none transition-opacity duration-300 ${ready ? "opacity-100" : "opacity-0"} ${className}`}
             style={{
                 perspective: "1400px",
                 perspectiveOrigin: "50% 40%",
